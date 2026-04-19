@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Automata Pipeline Simulator</title>
+    <link rel="stylesheet" href="./style.css" />
+    <!-- vis.js for graph visualization -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css"
+    />
+  </head>
+  <body>
+    <!-- Header -->
+    <header>
+      <div class="header-inner">
+        <div class="logo">
+          <span class="logo-icon">⊢</span>
+          <div>
+            <h1>Automata Pipeline</h1>
+            <p class="tagline">Regex → NFA → DFA → Min-DFA → Simulate</p>
+          </div>
+        </div>
+        <div class="header-controls">
+          <button id="btn-export" class="btn btn-ghost">⬇ Export JSON</button>
+          <button id="btn-compare" class="btn btn-ghost">
+            ⇌ Compare Regex
+          </button>
+          <button id="btn-reset" class="btn btn-danger">↺ Reset</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- ── STEP 1: Regex Input ── -->
+      <section class="panel" id="panel-regex">
+        <div class="panel-header">
+          <span class="step-badge">01</span>
+          <h2>Regular Expression</h2>
+        </div>
+        <div class="panel-body">
+          <div class="regex-input-row">
+            <div class="input-wrapper">
+              <label>Enter Regex</label>
+              <input
+                type="text"
+                id="regex-input"
+                placeholder="e.g.  (a|b)*abb"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <div class="regex-hint">
+                Supports: <code>|</code> union &nbsp;·&nbsp; implicit concat
+                &nbsp;·&nbsp; <code>*</code> Kleene star &nbsp;·&nbsp;
+                <code>( )</code> groups &nbsp;·&nbsp; <code>+</code> one-or-more
+                &nbsp;·&nbsp; <code>?</code> optional
+              </div>
+            </div>
+            <button id="btn-build" class="btn btn-primary">
+              Build Pipeline ›
+            </button>
+          </div>
+          <div class="example-chips">
+            <span class="chip-label">Examples:</span>
+            <button class="chip" data-regex="(a|b)*abb">(a|b)*abb</button>
+            <button class="chip" data-regex="a*b*">a*b*</button>
+            <button class="chip" data-regex="(0|1)*101">(0|1)*101</button>
+            <button class="chip" data-regex="ab|cd">ab|cd</button>
+            <button class="chip" data-regex="a(bc)+d">a(bc)+d</button>
+            <button class="chip" data-regex="a?b*c">a?b*c</button>
+          </div>
+          <div id="regex-error" class="error-bar hidden"></div>
+          <div id="postfix-display" class="info-bar hidden"></div>
+        </div>
+      </section>
+
+      <!-- ── STEP 2: NFA ── -->
+      <section class="panel hidden" id="panel-nfa">
+        <div class="panel-header">
+          <span class="step-badge">02</span>
+          <h2>NFA — Thompson Construction</h2>
+          <div class="panel-tools">
+            <button class="btn btn-sm" id="nfa-toggle-table">Table ⇅</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="viz-layout">
+            <div class="graph-container" id="nfa-graph"></div>
+            <div class="table-panel" id="nfa-table-panel">
+              <h3>Transition Table</h3>
+              <div id="nfa-table"></div>
+            </div>
+          </div>
+          <div class="closure-display hidden" id="nfa-closure-display">
+            <h4>ε-Closure Computation</h4>
+            <div id="nfa-closure-content"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── STEP 3: DFA ── -->
+      <section class="panel hidden" id="panel-dfa">
+        <div class="panel-header">
+          <span class="step-badge">03</span>
+          <h2>DFA — Subset Construction</h2>
+          <div class="panel-tools">
+            <button class="btn btn-sm" id="dfa-toggle-table">Table ⇅</button>
+            <button class="btn btn-sm" id="dfa-show-closure">
+              Show ε-Closures
+            </button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="viz-layout">
+            <div class="graph-container" id="dfa-graph"></div>
+            <div class="table-panel" id="dfa-table-panel">
+              <h3>Transition Table</h3>
+              <div id="dfa-table"></div>
+            </div>
+          </div>
+          <div class="closure-display hidden" id="dfa-closure-display">
+            <h4>ε-Closure Mappings (NFA subsets → DFA states)</h4>
+            <div id="dfa-closure-content"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── STEP 4: Minimized DFA ── -->
+      <section class="panel hidden" id="panel-min">
+        <div class="panel-header">
+          <span class="step-badge">04</span>
+          <h2>Minimized DFA — Table-Filling Method</h2>
+          <div class="panel-tools">
+            <button class="btn btn-sm" id="min-toggle-steps">
+              Show Steps ⇅
+            </button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="viz-layout">
+            <div class="graph-container" id="min-graph"></div>
+            <div class="table-panel" id="min-table-panel">
+              <h3>Minimized Transition Table</h3>
+              <div id="min-table"></div>
+            </div>
+          </div>
+          <div class="closure-display hidden" id="min-steps-display">
+            <h4>Minimization Steps — Merged State Groups</h4>
+            <div id="min-steps-content"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── STEP 5: Simulation ── -->
+      <section class="panel hidden" id="panel-sim">
+        <div class="panel-header">
+          <span class="step-badge">05</span>
+          <h2>String Simulation</h2>
+        </div>
+        <div class="panel-body">
+          <div class="sim-controls">
+            <div class="input-wrapper" style="flex: 1">
+              <label>Input String</label>
+              <input
+                type="text"
+                id="sim-input"
+                placeholder="e.g.  aabb"
+                spellcheck="false"
+                autocomplete="off"
+              />
+            </div>
+            <div class="sim-buttons">
+              <button id="btn-sim-run" class="btn btn-primary">Run ›</button>
+              <button id="btn-sim-step" class="btn btn-secondary">
+                Step Mode
+              </button>
+              <button id="btn-sim-prev" class="btn btn-sm" disabled>
+                ‹ Prev
+              </button>
+              <button id="btn-sim-next" class="btn btn-sm" disabled>
+                Next ›
+              </button>
+            </div>
+          </div>
+
+          <div class="sim-tape" id="sim-tape"></div>
+
+          <div class="sim-layout">
+            <div class="graph-container" id="sim-graph"></div>
+            <div class="sim-log-panel">
+              <h3>Step Log</h3>
+              <div id="sim-log"></div>
+              <div id="sim-result" class="sim-result hidden"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Compare Modal ── -->
+      <div class="modal hidden" id="compare-modal">
+        <div class="modal-box">
+          <div class="modal-header">
+            <h3>Compare Two Regular Expressions</h3>
+            <button class="btn btn-sm" id="compare-close">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="input-wrapper">
+              <label>Regex A</label>
+              <input
+                type="text"
+                id="compare-a"
+                placeholder="e.g. (a|b)*abb"
+                spellcheck="false"
+              />
+            </div>
+            <div class="input-wrapper">
+              <label>Regex B</label>
+              <input
+                type="text"
+                id="compare-b"
+                placeholder="e.g. b*(ab*ab*)*abb"
+                spellcheck="false"
+              />
+            </div>
+            <button
+              id="btn-do-compare"
+              class="btn btn-primary"
+              style="width: 100%"
+            >
+              Check Equivalence
+            </button>
+            <div id="compare-result" class="hidden"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <p>
+        Automata Pipeline Simulator &nbsp;·&nbsp; Thompson Construction · Subset
+        Construction · Table-Filling Minimization
+      </p>
+    </footer>
+
+    <!-- JS modules (load order matters) -->
+    <script src="./script.js"></script>
+  </body>
+</html>
